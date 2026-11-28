@@ -428,13 +428,13 @@
     },
     {
       "path": "assets/mobile-reading.css",
-      "bytes": 4018,
-      "sha256": "c2b41357c1bd1c9c5839a7e01d2eee02e59f488bd474179da3ef084ef460cdbe"
+      "bytes": 4131,
+      "sha256": "1c612ef245488523d937deaf3514bb926c1ecd4b3e81ba819ceb85b97c6684f5"
     },
     {
       "path": "assets/mobile-reading.js",
-      "bytes": 10632,
-      "sha256": "a5728dcf68af0ff7e28c14cfc3b0e0d30e9c4ef7bd0877bf5ebc182948fd9440"
+      "bytes": 10575,
+      "sha256": "be2f9727b8e35ff2289cce1e0ed6b7c672a507e64b6bc3dea8e964aa5f922e8d"
     },
     {
       "path": "assets/night-theme.css",
@@ -1038,8 +1038,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 976041,
-      "sha256": "a31f6c0d2c9398ee85d350d64c472fd77faa2c1974c4e20669debfd92b77568c"
+      "bytes": 978753,
+      "sha256": "257d18a993bcc47ccc91d66bf7024bd3533b3b44209f6a3ffb717ced34581ecf"
     },
     {
       "path": "og-image.png",

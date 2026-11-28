@@ -1,8 +1,8 @@
-/* MOBILE161–164: original-node phone reading order and one tap-preview owner. */
+/* Original-node phone reading order and showcase activation at every width. */
 (function () {
  'use strict';
- window.createMobileReading = function ({ refresh = () => {}, label = key => key } = {}) {
-  const phone = matchMedia('(max-width:767px)'), hover = matchMedia('(any-hover: hover)'), reduced = matchMedia('(prefers-reduced-motion:reduce)'), cleanups = [], moves = [];
+ window.createMobileReading = function ({ refresh = () => {}, label = key => key, dismissHover = () => false } = {}) {
+  const phone = matchMedia('(max-width:767px)'), reduced = matchMedia('(prefers-reduced-motion:reduce)'), cleanups = [], moves = [];
   let disposed = false, mobile = false, opened = null;
   const listen = (node, event, fn, options) => { node?.addEventListener(event, fn, options); cleanups.push(() => node?.removeEventListener(event, fn, options)); };
   const remember = (node, target, after = false) => {
@@ -20,39 +20,50 @@
    { section: document.getElementById('academic'), container: document.getElementById('awards-showcase-container'), card: document.getElementById('awards-preview-card'), row: '.award-item', image: '.award-preview-img', index: 'awardIndex' }
   ].filter(spec => spec.section && spec.container && spec.card);
   for (const spec of specs) {
-   spec.marker = document.createComment('phone preview original position'); spec.card.before(spec.marker);
+   spec.marker = document.createComment('showcase preview original position'); spec.card.before(spec.marker);
    spec.style = spec.card.getAttribute('style'); spec.rows = [...spec.container.querySelectorAll(spec.row)]; spec.images = [...spec.card.querySelectorAll(spec.image)];
    spec.imageStyles = spec.images.map(img => img.getAttribute('style')); spec.imageHidden = spec.images.map(img => img.getAttribute('aria-hidden')); spec.buttons = [];
    spec.close = document.createElement('button'); spec.close.type = 'button'; spec.close.className = 'mobile-preview-close';
-   spec.close.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>'; spec.close.setAttribute('aria-label', label('work_close_modal')); spec.close.addEventListener('click', () => close(true));
+   spec.close.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+   listen(spec.close, 'click', () => close(true));
   }
   function close(returnFocus = false) {
    if (!opened) return;
-   const { spec, button } = opened; opened = null;
+   const { spec, button, row } = opened; opened = null;
    if (spec.card.contains(document.activeElement)) button?.focus({ preventScroll: true });
-   spec.card.hidden = true; spec.card.inert = true; delete spec.card.dataset.mobilePreviewOpen;
-   spec.buttons.forEach(button => button.setAttribute('aria-expanded', 'false'));
-   spec.rows.forEach(row => row.classList.remove('is-active'));
+   spec.card.hidden = true; delete spec.card.dataset.mobilePreview;
+   spec.close.remove(); spec.marker.after(spec.card);
+   if (spec.style === null) spec.card.removeAttribute('style'); else spec.card.setAttribute('style', spec.style);
+   spec.images.forEach((image, index) => {
+    if (spec.imageStyles[index] === null) image.removeAttribute('style'); else image.setAttribute('style', spec.imageStyles[index]);
+    if (spec.imageHidden[index] === null) image.removeAttribute('aria-hidden'); else image.setAttribute('aria-hidden', spec.imageHidden[index]);
+   });
+   button.setAttribute('aria-expanded', 'false');
+   row.classList.remove('is-active');
    if (returnFocus) button?.focus({ preventScroll: true });
   }
   function position() {
    if (!opened) return;
    const { spec, button, index } = opened, image = spec.images[index], box = button.getBoundingClientRect();
    const width = Math.min(340, Math.max(0, document.documentElement.clientWidth - 32));
-   const ratio = image?.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1.4;
+   const ratio = image?.naturalWidth / image?.naturalHeight || image?.width / image?.height || 1.4;
    const topClearance = Math.max(16, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch-offset')) || 90);
-   const height = Math.min(width / ratio, Math.max(100, innerHeight - topClearance - 32));
+   const topInset = Math.min(topClearance + 8, Math.max(16, innerHeight / 2));
+   const height = Math.min(width / ratio, Math.max(0, innerHeight - topInset - 16));
    const left = Math.max(16, Math.min(box.left, document.documentElement.clientWidth - width - 16));
    const below = box.bottom + 10, above = box.top - height - 10;
-   const top = below + height <= innerHeight - 16 ? below : Math.max(topClearance + 8, Math.min(above, innerHeight - height - 16));
+   const top = below + height <= innerHeight - 16 ? Math.max(topInset, below) : Math.max(topInset, Math.min(above, innerHeight - height - 16));
    Object.assign(spec.card.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px', transform: 'none', opacity: '1' });
   }
   function toggle(spec, button, row) {
    if (opened?.button === button) { close(); return; }
    close();
-   const index = Number(row.dataset[spec.index]); opened = { spec, button, index };
-   spec.card.hidden = false; spec.card.inert = false; spec.card.dataset.mobilePreviewOpen = 'true';
-   spec.buttons.forEach(item => item.setAttribute('aria-expanded', String(item === button)));
+   dismissHover();
+   const index = Number(row.dataset[spec.index]);
+   opened = { spec, button, row, index, scrollX: window.scrollX, scrollY: window.scrollY };
+   spec.card.dataset.mobilePreview = 'true'; spec.card.hidden = false;
+   document.body.appendChild(spec.card); spec.card.appendChild(spec.close);
+   button.setAttribute('aria-expanded', 'true');
    spec.images.forEach((img, i) => { img.style.opacity = i === index ? '1' : '0'; img.style.transform = 'none'; img.style.filter = 'none'; img.setAttribute('aria-hidden', String(i !== index)); });
    row.classList.add('is-active');
    if (spec.index === 'patentIndex') {
@@ -63,8 +74,6 @@
    spec.close.setAttribute('aria-label', label('work_close_modal')); position();
   }
   function enablePreview(spec) {
-    spec.section.dataset.tapPreview = 'true'; spec.card.dataset.mobilePreview = 'true'; spec.card.hidden = true; spec.card.inert = true;
-    document.body.appendChild(spec.card); spec.card.appendChild(spec.close);
     for (const row of spec.rows) {
      const text = spec.title ? row.querySelector(spec.title) : row;
      if (!text) continue;
@@ -72,9 +81,10 @@
      const key = text.getAttribute('data-i18n'); if (key) { text.removeAttribute('data-i18n'); button.setAttribute('data-i18n', key); }
      while (text.firstChild) button.appendChild(text.firstChild); text.appendChild(button);
      button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-controls', spec.card.id);
-     button.addEventListener('click', () => toggle(spec, button, row));
+     listen(row, 'click', () => toggle(spec, button, row));
      spec.buttons.push(button); button._previewText = text; button._previewKey = key;
     }
+    if (spec.buttons.length === spec.rows.length && spec.buttons.length) spec.section.dataset.tapPreview = 'true';
   }
   function disablePreview(spec) {
     if (opened?.spec === spec) close();
@@ -84,18 +94,7 @@
      if (button.contains(document.activeElement)) { spec.section.tabIndex = -1; spec.section.focus({ preventScroll: true }); }
      button.remove();
     }
-    spec.buttons = []; spec.close.remove(); spec.marker.after(spec.card);
-    if (spec.style === null) spec.card.removeAttribute('style'); else spec.card.setAttribute('style', spec.style);
-    spec.images.forEach((img, i) => { if (spec.imageStyles[i] === null) img.removeAttribute('style'); else img.setAttribute('style', spec.imageStyles[i]); if (spec.imageHidden[i] === null) img.removeAttribute('aria-hidden'); else img.setAttribute('aria-hidden', spec.imageHidden[i]); });
-    spec.card.hidden = true; spec.card.inert = false; delete spec.card.dataset.mobilePreview; delete spec.section.dataset.tapPreview;
-  }
-  function syncPreviews() {
-   for (const spec of specs) {
-    const needsTap = spec.pointerType ? spec.pointerType === 'touch' : !hover.matches;
-    const enabled = spec.card.dataset.mobilePreview === 'true';
-    if (mobile && needsTap && !enabled) enablePreview(spec);
-    else if ((!mobile || !needsTap) && enabled) disablePreview(spec);
-   }
+    spec.buttons = []; delete spec.section.dataset.tapPreview;
   }
   function restoreListSemantics() {
    if (!list || !layout) return;
@@ -121,37 +120,36 @@
     if (layout) delete layout.dataset.mobileReading;
     restoreListSemantics();
    }
-   syncPreviews();
    refresh();
   }
-  for (const spec of specs) {
-   listen(spec.container, 'pointerover', event => {
-    if (event.pointerType !== 'mouse' && event.pointerType !== 'touch') return;
-    if (spec.pointerType === event.pointerType) return;
-    spec.pointerType = event.pointerType;
-    syncPreviews();
-   }, true);
-  }
-  listen(hover, 'change', () => {
-   specs.forEach(spec => { spec.pointerType = ''; });
-   syncPreviews();
+  const dismiss = () => { close(); dismissHover(); };
+  listen(window, 'resize', () => { dismiss(); sync(); }, true);
+  listen(window, 'scroll', () => {
+   if (opened && (opened.scrollX !== window.scrollX || opened.scrollY !== window.scrollY)) close();
+   dismissHover();
+  }, { passive: true });
+  listen(document, 'pointerdown', event => {
+   dismissHover();
+   if (opened && !opened.spec.card.contains(event.target) && !opened.row.contains(event.target)) close();
   });
-  listen(window, 'resize', () => { close(); sync(); }, true);
-  listen(window, 'scroll', () => { if (opened) close(); }, { passive: true });
-  listen(document, 'pointerdown', event => { if (opened && !opened.spec.card.contains(event.target) && !opened.button.contains(event.target)) close(); });
-  listen(document, 'keydown', event => { if (event.key === 'Escape' && opened) { event.preventDefault(); close(true); } });
-  listen(document, 'visibilitychange', () => { if (document.hidden) close(); });
-  listen(document, 'portfolio:viewchange', () => close()); listen(document, 'portfolio:stackchange', () => { if (opened && opened.spec.section.dataset.stackCovered === 'true') close(); });
-  listen(reduced, 'change', () => close()); listen(phone, 'change', sync);
+  listen(document, 'keydown', event => {
+   if (event.key !== 'Escape') return;
+   if (opened || dismissHover()) { event.preventDefault(); close(true); }
+  });
+  listen(document, 'visibilitychange', () => { if (document.hidden) dismiss(); });
+  listen(document, 'portfolio:viewchange', dismiss); listen(document, 'portfolio:stackchange', () => { if (opened && opened.spec.section.dataset.stackCovered === 'true') close(); });
+  listen(reduced, 'change', dismiss); listen(phone, 'change', sync);
   listen(window, 'pagehide', () => destroy());
   function destroy() {
-   if (disposed) return; close(); if (mobile) { mobile = false; syncPreviews(); moves.forEach(move => move.marker.after(move.node)); }
+   if (disposed) return; dismiss(); if (mobile) { mobile = false; moves.forEach(move => move.marker.after(move.node)); }
+   specs.forEach(disablePreview);
    disposed = true; cleanups.forEach(stop => stop());
    moves.forEach(move => move.marker.remove()); specs.forEach(spec => spec.marker.remove());
    if (portrait) delete portrait.dataset.mobilePortrait; if (profile) delete profile.dataset.mobileReading; if (layout) delete layout.dataset.mobileReading; restoreListSemantics();
    document.querySelectorAll('#pillars-gallery .canvas-mount-point').forEach(node => delete node.dataset.mobileArt);
    refresh();
   }
-  sync(); return { refresh: sync, languageChanged() { close(); specs.forEach(spec => spec.close.setAttribute('aria-label', label('work_close_modal'))); }, destroy };
+  specs.forEach(enablePreview);
+  sync(); return { refresh: sync, languageChanged: dismiss, destroy };
  };
 })();

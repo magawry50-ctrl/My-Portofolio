@@ -27,7 +27,11 @@ function stackFixture(group='work'){
   getBoundingClientRect(){
    if(this.owner){const r=this.owner.getBoundingClientRect();return{...r,top:r.top+this.local,height:44};}
    if(this.className==='section-stack-slot'){const section=this.children[0].children[0];return{top:topOf(section)-scrollY,left:28,width:1232,height:section.height};}
-   if(this.className==='section-stack-sheet'&&this.style.position==='fixed')return{top:parseFloat(this.style.top),left:28,width:1232,height:this.offsetHeight};
+   if(this.className==='section-stack-sheet'){
+    const slot=this.parentNode.getBoundingClientRect(),offset=parseFloat(this.style.top)||0;
+    const top=this.style.position==='fixed'?offset:slot.top+offset;
+    return{...slot,top,bottom:top+this.offsetHeight,height:this.offsetHeight};
+   }
    if(this.parentNode?.className==='section-stack-slot'||this.parentNode?.className==='section-stack-sheet')return this.parentNode.getBoundingClientRect();
    return{top:0,left:28,width:1232,height:this.offsetHeight};
   }
@@ -70,15 +74,23 @@ async function main(){
  }
  {
   const e=stackFixture('about'),academic=e.sections.academic,skills=e.sections.skills.parentNode,pillars=e.sections.pillars.parentNode;
-  const handoff=e.topOf(academic)-768;
+  const academicTop=e.topOf(academic),handoff=academicTop-768;
   e.scroll(handoff-1);assert.equal(skills.style.position,'fixed');
-  for(const y of [handoff,handoff+250,e.topOf(academic)-24]){
+  const pinnedBottom=skills.getBoundingClientRect().bottom;
+  for(const y of [handoff,handoff+1,handoff+250,academicTop-24,handoff+1,handoff]){
    e.scroll(y);
-   for(const sheet of [pillars,skills]){assert.equal(sheet.dataset.stackMode,'exit');assert.notEqual(sheet.style.position,'fixed');}
+   for(const sheet of [pillars,skills])assert.notEqual(sheet.style.position,'fixed');
    assert.equal(academic.parentNode.dataset.stackMode,'flow');
+   const bottom=skills.getBoundingClientRect().bottom;
+   assert.equal(bottom,pinnedBottom-(y-handoff),'The outgoing Skills sheet moves one pixel per scrolled pixel in either direction');
+   assert(bottom<=academic.getBoundingClientRect().top,'The released sheet stays behind Academic in document order without overlapping its content');
+   assert.equal(e.manager.documentTop(academic),academicTop,'Academic keeps its natural navigation position');
   }
-  e.scroll(handoff-1);assert.equal(skills.style.position,'fixed');
+  e.scroll(handoff-1);assert.equal(skills.style.position,'fixed');assert.equal(skills.getBoundingClientRect().bottom,pinnedBottom);
+  e.scroll(academicTop);assert.equal(skills.style.top,'','The released offset is cleared once the outgoing plate leaves the viewport');
+  e.scroll(handoff+1);assert.notEqual(skills.style.top,'');
   e.manager.destroy();
+  assert.equal(skills.style.top,'','Disposal clears the released offset');
  }
  for(const lang of ['en','ar'])for(const reduced of [false,true]){
   const roots=Array.from({length:11},(_,i)=>{const n=new Node(i);n.setAttribute('data-project-index',i);n.setAttribute('data-category',i%2?'product':'venture');return n;});

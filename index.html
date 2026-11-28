@@ -10213,12 +10213,12 @@
         runVisibleAnimation(container, paintPreview, { fps: 60, active: () => visible && canHover() });
 
         function hidePreview() {
-            if (!visible) return;
+            if (!visible) return false;
             visible = false; tScale = 0.88;
             card.style.removeProperty('display');
-            if (!canHover()) return;
             setFloatingPreviewVisibility(card, false);
             items.forEach(item => item.classList.remove('is-active'));
+            return true;
         }
 
         container.addEventListener('pointermove', (e) => {
@@ -10230,7 +10230,7 @@
 
         items.forEach((item) => {
             const idx = parseInt(item.dataset.awardIndex, 10);
-            item.addEventListener('pointerenter', event => {
+            const showPreview = event => {
                 if (event.pointerType !== 'mouse' || !canHover()) return;
                 card.style.borderColor = awardPreviewStrokes[idx];
                 card.style.borderWidth = '2px';
@@ -10250,10 +10250,12 @@
                     img.style.filter = on ? 'none' : 'blur(8px)';
                 });
                 items.forEach(it => it.classList.toggle('is-active', it === item));
-            });
+            };
+            item.addEventListener('pointerenter', showPreview);
+            item.addEventListener('pointermove', event => { if (!visible) showPreview(event); });
             item.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') hidePreview(); });
         });
-        return { update: hidePreview };
+        return { update: hidePreview, hide: hidePreview };
     }
 
     let patentShowcaseManager = null;
@@ -10328,6 +10330,7 @@
         let currentScale = 0.88;
         let targetScale = 0.88;
         let isVisible = false;
+        let resetActiveItem = null;
         const canHover = () => previewCard.dataset.mobilePreview !== 'true';
 
         const lerp = (start, end, factor) => start + (end - start) * factor;
@@ -10398,6 +10401,7 @@
                 }
 
                 isVisible = true;
+                resetActiveItem = resetItem;
                 targetScale = 1.0;
 
                 const theme = patentCardThemes[index] || patentCardThemes[0];
@@ -10444,9 +10448,7 @@
                 }
             };
 
-            const handleLeave = event => {
-                if (event.pointerType !== 'mouse') return;
-                hidePreview();
+            const resetItem = () => {
                 if (hoverBg) {
                     hoverBg.classList.add('opacity-0', 'scale-95');
                     hoverBg.classList.remove('opacity-100', 'scale-100');
@@ -10466,24 +10468,28 @@
             };
 
             item.addEventListener('pointerenter', handleEnter);
-            item.addEventListener('pointerleave', handleLeave);
+            item.addEventListener('pointermove', event => { if (!isVisible) handleEnter(event); });
+            item.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse' && resetActiveItem === resetItem) hidePreview(); });
         });
 
         function hidePreview() {
-            if (!isVisible) return;
+            if (!isVisible) return false;
             isVisible = false;
             previewCard.style.removeProperty('display');
-            if (!canHover()) return;
             targetScale = 0.88;
             previewCard.classList.remove('opacity-100');
             previewCard.classList.add('opacity-0');
             setFloatingPreviewVisibility(previewCard, false);
+            resetActiveItem?.();
+            resetActiveItem = null;
+            return true;
         }
         container.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') hidePreview(); });
 
         refreshPatentBadge();
         return {
-            update() { hidePreview(); refreshPatentBadge(); }
+            update() { hidePreview(); refreshPatentBadge(); },
+            hide: hidePreview
         };
     }
 
@@ -11531,7 +11537,7 @@
             slot.className = 'section-stack-slot'; sheet.className = 'section-stack-sheet';
             slot.dataset.stackSource = sheet.dataset.stackSource = id;
             section.parentNode.insertBefore(slot, section); slot.appendChild(sheet); sheet.appendChild(section);
-            return { section, slot, sheet, index, flowOnly: id === 'work' || id === 'academic', top: 0, height: 0, width: 0, left: 0, start: 0, end: 0, pinTop: 0, pinned: false, covered: false };
+            return { section, slot, sheet, index, flowOnly: id === 'work' || id === 'academic', top: 0, height: 0, width: 0, left: 0, start: 0, end: 0, releaseEnd: 0, pinTop: 0, pinned: false, released: false, covered: false };
         }).filter(Boolean) }));
         const records = groups.flatMap(group => group.records);
         if (!records.length) return null;
@@ -11572,9 +11578,9 @@
         const emit = () => document.dispatchEvent(new Event('portfolio:stackchange'));
         const normal = record => {
             fade(record);
-            if (!record.pinned) return;
+            if (!record.pinned && !record.released) return;
             record.sheet.style.position = record.sheet.style.top = record.sheet.style.left = record.sheet.style.width = '';
-            record.slot.style.height = ''; record.pinned = false;
+            record.slot.style.height = ''; record.pinned = record.released = false;
         };
         const setCovered = (record, value) => {
             record.covered = value; record.sheet.dataset.stackCovered = String(value);
@@ -11600,23 +11606,32 @@
                 const exited = !active || y >= (group.exit ?? last.top - clearance) - 1;
                 group.records.forEach(record => {
                     const finished = exited || y >= record.end;
-                    const pin = active && !finished && !record.flowOnly && record !== last && y >= record.start && exposed !== record;
-                    const mode = !active || record.flowOnly ? 'flow' : finished ? 'exit' : 'stack';
+                    const canPosition = active && !record.flowOnly && record !== last && exposed !== record;
+                    const pin = canPosition && !finished && y >= record.start;
+                    const releaseOffset = canPosition && !exited && record.end > record.start && y >= record.end && y < record.releaseEnd ? record.end - record.start : 0;
+                    const mode = !active || record.flowOnly ? 'flow' : finished && !releaseOffset ? 'exit' : 'stack';
                     record.slot.dataset.stackMode = record.sheet.dataset.stackMode = mode;
                     if (pin && !record.pinned) {
                         record.slot.style.height = record.height + 'px';
                         Object.assign(record.sheet.style, { position: 'fixed', top: record.pinTop + 'px', left: record.left + 'px', width: record.width + 'px' });
-                        record.pinned = true;
+                        record.pinned = true; record.released = false;
+                    } else if (releaseOffset) {
+                        if (!record.released) {
+                            normal(record);
+                            record.sheet.style.top = releaseOffset + 'px';
+                            record.released = true;
+                        }
                     } else if (!pin) normal(record);
                     record.slot.dataset.stackPinned = record.section.dataset.stackPinned = String(pin);
-                    record.renderTop = pin ? record.pinTop : record.top - y;
+                    record.renderTop = pin ? record.pinTop : record.top - y + releaseOffset;
                 });
                 group.records.forEach((record, i) => {
                     const visibleTop = Math.max(clearance, record.renderTop);
                     const visibleBottom = Math.min(window.innerHeight, record.renderTop + record.height);
-                    const covered = active && !exited && record.pinned && visibleBottom > visibleTop && group.records.slice(i + 1).some(next => next.renderTop <= visibleTop + 1 && next.renderTop + Math.max(next.height, window.innerHeight - clearance) >= visibleBottom - 1);
+                    const positioned = record.pinned || record.released;
+                    const covered = active && !exited && positioned && visibleBottom > visibleTop && group.records.slice(i + 1).some(next => next.renderTop <= visibleTop + 1 && next.renderTop + Math.max(next.height, window.innerHeight - clearance) >= visibleBottom - 1);
                     const next = group.records[i + 1];
-                    const canFade = active && !exited && record.pinned && next && visibleBottom > visibleTop && !record.section.contains(document.activeElement);
+                    const canFade = active && !exited && positioned && next && visibleBottom > visibleTop && !record.section.contains(document.activeElement);
                     const overlap = canFade ? Math.max(0, Math.min(visibleBottom, next.renderTop + Math.max(next.height, window.innerHeight - clearance)) - Math.max(visibleTop, next.renderTop)) / (visibleBottom - visibleTop) : 0;
                     fade(record, canFade && covered ? 1 : overlap);
                     if (covered !== record.covered) { setCovered(record, covered); visibilityChanged = true; }
@@ -11661,8 +11676,9 @@
                 group.exit = Math.min(group.records[group.records.length - 1].top - clearance, naturalMax);
                 let nextFlowTop = Infinity;
                 for (const record of [...group.records].reverse()) {
-                    // Release earlier sheets before the next section in normal flow enters the viewport.
+                    // At release, the offset exactly replaces the distance gained while pinned.
                     record.end = nextFlowTop - window.innerHeight;
+                    record.releaseEnd = record.end + record.pinTop + Math.max(record.height, window.innerHeight - clearance);
                     if (record.flowOnly) nextFlowTop = record.top;
                     record.slot.dataset.stackExit = String(group.exit);
                 }
@@ -13522,6 +13538,11 @@
 
         window.mobileReadingManager = window.createMobileReading?.({
             label: key => I18N[currentLang]?.[key] || I18N.en[key] || key,
+            dismissHover: () => {
+                const patentHidden = patentShowcaseManager?.hide();
+                const awardHidden = awardsShowcaseManager?.hide();
+                return patentHidden || awardHidden;
+            },
             refresh: () => { patentShowcaseManager?.update(); awardsShowcaseManager?.update(); capabilitiesPanelsManager?.refreshScroll(); pillarsGalleryManager?.refreshScroll(); sectionStackManager?.refresh(); }
         });
 
