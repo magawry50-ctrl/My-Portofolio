@@ -419,13 +419,13 @@
     },
     {
       "path": "public/assets/mobile-reading.css",
-      "bytes": 4018,
-      "sha256": "c2b41357c1bd1c9c5839a7e01d2eee02e59f488bd474179da3ef084ef460cdbe"
+      "bytes": 4131,
+      "sha256": "1c612ef245488523d937deaf3514bb926c1ecd4b3e81ba819ceb85b97c6684f5"
     },
     {
       "path": "public/assets/mobile-reading.js",
-      "bytes": 10632,
-      "sha256": "a5728dcf68af0ff7e28c14cfc3b0e0d30e9c4ef7bd0877bf5ebc182948fd9440"
+      "bytes": 10575,
+      "sha256": "be2f9727b8e35ff2289cce1e0ed6b7c672a507e64b6bc3dea8e964aa5f922e8d"
     },
     {
       "path": "public/assets/night-theme.css",
@@ -1029,8 +1029,8 @@
     },
     {
       "path": "public/index.html",
-      "bytes": 976193,
-      "sha256": "25b9a4af69ecd5485f923fc8de388b66e52c3c992a65961e836ec759e6eb6521"
+      "bytes": 978905,
+      "sha256": "1af1ba30a34eb52ca8c0c416b21f6e1a2cd88d349d4f89c0b897eb1ebc0b7c0c"
     },
     {
       "path": "public/og-image.png",
@@ -1050,7 +1050,7 @@
     {
       "path": "worker.mjs",
       "bytes": 16405,
-      "sha256": "3125007d2fa07cdee7bfaa7e3fedd550c5261f55cb92ae63346021761b6ba59f"
+      "sha256": "4912b6beb4ee86c53fa5587ed6a68c0edba1fc056bbc56ce7f9a91afdba6acd4"
     },
     {
       "path": "wrangler.jsonc",
